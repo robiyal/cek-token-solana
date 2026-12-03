@@ -7,7 +7,7 @@ and every point shown. No black box.
 Built for the **Long Tail hackathon** (CoinGecko API × Superteam, Solana),
 **Consumer Apps track**, 1–15 Dec 2026. One project, one track.
 
-Live demo: _(add Vercel URL after deploy — see Deploy below)_
+Live demo: https://cek-token-solana.vercel.app
 Screenshots: see [`public/screenshots/`](public/screenshots/) and `TESTS.md`.
 
 ## What it does
@@ -106,10 +106,10 @@ export is not used:
 1. Push this repo to GitHub (already public: `robiyal/cek-token-solana`).
 2. In Vercel: **Add New → Project → Import** the repo.
 3. Framework preset: **Next.js**. No build-command changes needed.
-4. Environment variables: set `COINGECKO_API_KEY` to the Analyst key
-   (when it arrives by email) and optionally `SOLANA_RPC_URL`.
+4. Environment variables: set `COINGECKO_API_KEY` to the free Analyst key
+   from the hackathon and optionally `SOLANA_RPC_URL`.
    Leave the key out for demo-mode deploy.
-5. Deploy. The live URL goes at the top of this README and in the
+5. Deploy. The live URL is at the top of this README and in the
    Superteam Earn submission.
 
 ## Known limits (V1, honest list)
@@ -119,8 +119,8 @@ export is not used:
   The same applies to CoinGecko `pools` and `info` endpoints. The
   parsing is fixed to the Pro shape verified live (`holders[].percentage`,
   0–100 string; a 404 means no holder data for that token) and proven by
-  `scripts/test-holder-parse.mjs` — but no live keyed call has run through
-  this route yet, so confirm it on the first check with the key set.
+  `scripts/test-holder-parse.mjs` — verified live with the key set
+  (SOL/JUP/USDC/BONK/EPEP checked 3–4 Dec 2026, see TESTS.md).
 - Public Solana RPCs rate-limit `getAccountInfo` under burst load; the
   server retries across fallback RPCs, but the authority factor can still
   show "could not check" (+5 neutral points) at peak times.
