@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { parsePools, parseTopHolders } from "../lib/coingecko-parse.ts";
 import { scoreToken } from "../lib/score.ts";
 
-function holdersPayload(pcts) {
+function holdersPayload(pcts, labels = null) {
   return {
     data: {
       id: "solana_test",
@@ -16,7 +16,7 @@ function holdersPayload(pcts) {
         holders: pcts.map((p, i) => ({
           rank: i + 1,
           address: `Holder${i + 1}`,
-          label: i === 0 ? "LP" : null,
+          label: labels ? labels[i] ?? null : null,
           amount: "1000000",
           percentage: String(p),
           value: "1000",
@@ -26,15 +26,28 @@ function holdersPayload(pcts) {
   };
 }
 
-// 1. SOL shape: top holder 30.1596% (verified live).
+// 1. SOL shape: top holder 30.1596% labelled LP (verified live) — LP
+// holders are pooled liquidity, so they are excluded from the share:
+// remaining 9 sum to 34.75%, largest non-LP holder 12.4%.
 const sol = parseTopHolders(
-  holdersPayload(["30.1596", "12.4", "8.1", "5.05", "3.2", "2.1", "1.5", "1.0", "0.8", "0.6"]),
+  holdersPayload(["30.1596", "12.4", "8.1", "5.05", "3.2", "2.1", "1.5", "1.0", "0.8", "0.6"],
+    ["LP", null, null, null, null, null, null, null, null, null]),
   200
 );
 assert.equal(sol.status, "ok");
-assert.ok(Math.abs(sol.topHolderPct - 0.301596) < 1e-9, `top holder ${sol.topHolderPct}`);
-assert.ok(Math.abs(sol.top10Share - 0.649096) < 1e-9, `top10 share ${sol.top10Share}`);
-assert.equal(sol.holderCount, 10);
+assert.ok(Math.abs(sol.topHolderPct - 0.124) < 1e-9, `top holder ${sol.topHolderPct}`);
+assert.ok(Math.abs(sol.top10Share - 0.3475) < 1e-9, `top10 share ${sol.top10Share}`);
+assert.equal(sol.holderCount, 9);
+
+// 1b. SOL live top-10 exactly as returned 3 Dec 2026 (ranks 1 + 10 are LP):
+// non-LP sum is 28.5867% -> 5 pts on the holder factor.
+const solLive = parseTopHolders(
+  holdersPayload(["30.2774", "8.5463", "4.0574", "3.6144", "3.3198", "3.2946", "2.0331", "1.9795", "1.7416", "1.6786"],
+    ["LP", null, null, null, null, null, null, null, null, "LP"]),
+  200
+);
+assert.ok(Math.abs(solLive.top10Share - 0.285867) < 1e-6, `live SOL top10 ${solLive.top10Share}`);
+// (Its 5-pt score branch is asserted in section 7 below, once `base` exists.)
 
 // 2. JUP shape: top holder 24.776% (verified live).
 const jup = parseTopHolders(holdersPayload(["24.776", "9.5", "4.2"]), 200);
@@ -82,9 +95,15 @@ assert.equal(noData.factors.find((f) => f.id === "holders").value, "no holder da
 // Holder ok at 66% -> 15 pts (bad).
 const conc = scoreToken({ ...base, top10HolderShare: 0.649096, holderStatus: "ok" });
 assert.equal(conc.factors.find((f) => f.id === "holders").points, 15);
-// Holder ok at 30% (SOL top-10 would be higher; this is the 20-35 band) -> 5 pts.
+// Holder ok at 30% -> 5 pts (new 20-40 band).
 const mid = scoreToken({ ...base, top10HolderShare: 0.3, holderStatus: "ok" });
 assert.equal(mid.factors.find((f) => f.id === "holders").points, 5);
+// USDC live 35.48% -> 5 pts (was 10 under the old 35% edge).
+assert.equal(scoreToken({ ...base, top10HolderShare: 0.3548, holderStatus: "ok" }).factors.find((f) => f.id === "holders").points, 5);
+// Live SOL ex-LP 28.5867% -> 5 pts.
+assert.equal(scoreToken({ ...base, top10HolderShare: solLive.top10Share, holderStatus: "ok" }).factors.find((f) => f.id === "holders").points, 5);
+// JUP live 62.6% -> still 15 pts (two wallets hold ~49%).
+assert.equal(scoreToken({ ...base, top10HolderShare: 0.626, holderStatus: "ok" }).factors.find((f) => f.id === "holders").points, 15);
 // Extreme pump +691% (EPEP) -> 10 pts on the price factor.
 const pump = scoreToken({ ...base, priceChange24h: 691 });
 assert.equal(pump.factors.find((f) => f.id === "price24h").points, 10);

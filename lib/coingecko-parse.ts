@@ -25,7 +25,17 @@ export function parseTopHolders(json: unknown, httpStatus: number): HolderResult
     ?.data?.attributes;
   const holders = Array.isArray(attrs?.holders) ? attrs.holders : [];
   if (holders.length === 0) return { status: "no-data" };
-  const pcts = holders.slice(0, 10).map((h) => {
+  // LP-labelled holders are pooled liquidity owned by many wallets, not a
+  // single wallet that can dump: exclude them before taking the top 10.
+  // Measured 3 Dec 2026 (live, Analyst key): wSOL's top holder is 30.28%
+  // labelled LP, and counting it pushed SOL to a 15/15 holder penalty.
+  // Excluding LP labels, SOL's top-10 non-LP share is ~28.6%.
+  const nonLp = holders.filter((h) => {
+    const label = (h as { label?: unknown } | null)?.label;
+    return typeof label !== "string" || label.trim().toLowerCase() !== "lp";
+  });
+  if (nonLp.length === 0) return { status: "no-data" };
+  const pcts = nonLp.slice(0, 10).map((h) => {
     const p = (h as { percentage?: unknown } | null)?.percentage;
     const n = typeof p === "number" ? p : typeof p === "string" ? Number(p) : NaN;
     return Number.isFinite(n) ? n : NaN;
@@ -38,7 +48,7 @@ export function parseTopHolders(json: unknown, httpStatus: number): HolderResult
     status: "ok",
     top10Share: norm(sum),
     topHolderPct: norm(pcts[0]),
-    holderCount: holders.length,
+    holderCount: nonLp.length,
   };
 }
 

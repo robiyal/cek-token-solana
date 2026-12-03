@@ -136,11 +136,15 @@ export function scoreToken(input: ScoreInput): { score: number; verdict: Verdict
     }
   } else {
     value = `${Math.round(input.top10HolderShare * 100)}% of supply`;
+    // Bands recalibrated 3 Dec 2026 from the first keyed live reads:
+    // SOL top-10 ex-LP ~28.6%, USDC 35.5%, JUP 62.6%. Below 40% is the
+    // normal range for large caps (exchange/custody wallets); 40-60% is
+    // elevated; above 60% is high concentration.
     if (input.top10HolderShare < 0.2) { pts = 0; status = "good"; }
-    else if (input.top10HolderShare < 0.35) { pts = 5; status = "good"; }
-    else if (input.top10HolderShare < 0.5) { pts = 10; status = "warn"; }
+    else if (input.top10HolderShare < 0.4) { pts = 5; status = "good"; }
+    else if (input.top10HolderShare < 0.6) { pts = 10; status = "warn"; }
     else { pts = 15; status = "bad"; }
-    factors.push({ id: "holders", label: "Top-10 holder share", value, detail: "If a few wallets hold most of the supply, one of them selling can crash the price.", points: pts, maxPoints: 15, status });
+    factors.push({ id: "holders", label: "Top-10 holder share", value, detail: "Share held by the 10 largest wallets, excluding liquidity-pool (LP) holdings owned by many. If a few wallets hold most of the supply, one of them selling can crash the price.", points: pts, maxPoints: 15, status });
   }
 
   const score = factors.reduce((s, f) => s + f.points, 0);

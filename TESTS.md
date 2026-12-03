@@ -168,6 +168,32 @@ No token was special-cased by address.
   cached server-side for 60s. A single upstream timeout no longer 500s
   the check — that source degrades to "no data" instead.
 
+## Live keyed verification — Vercel production (3 Dec 2026 ~20:29 WIB)
+
+Deployed from `f734f52` with `COINGECKO_API_KEY` set (Production + Preview).
+First live keyed checks exposed a calibration bug the mock tests could not:
+with holder data live, SOL/JUP/USDC all read KUNING — the holder factor
+counted LP-labelled pooled liquidity as single-wallet concentration
+(wSOL top holder 30.28% is labelled LP) and the 35% band edge put USDC's
+35.48% (custody/exchange wallets) at 10 pts.
+
+Fix (commit after `f734f52`): `parseTopHolders` excludes LP-labelled
+holders before taking the top 10, and the holder bands moved 0.35 → 0.40
+(calibrated on the measured live shares: SOL ex-LP 28.6%, USDC 35.5%,
+JUP 62.6%). Expected live scores after the fix: SOL ~15 HIJAU, USDC ~22
+HIJAU, JUP 25 KUNING (honest — two wallets hold ~49%), BONK 15 HIJAU.
+Re-verify on the redeploy before recording the demo video.
+
+Pre-fix live keyed table (3 Dec ~20:29 WIB, `cek-token-solana.vercel.app`):
+
+| Token | Verdict | Score | Holder pts | Note |
+|---|---|---|---|---|
+| SOL | KUNING | 25 | 15 (61% incl. LP) | price 5 (-11.8%), sells 5 |
+| JUP | KUNING | 25 | 15 (62.6%) | liq 5, price 5 |
+| BONK | HIJAU | 15 | 10 | holder data live (was 404 in connector checks) |
+| USDC | KUNING | 27 | 10 (35.5%) | auth 12 + age 5 + holders 10 |
+| NECTAR (ticker) | KUNING | 40 | 5 (28%) | ticker now resolves to a NEW NECTAR (`GwJG…`, 3h old, $15 liq) — not the `Hi9p…pump` token in the V1 table. Ticker drift: use an address for the MERAH demo, or EPEP. |
+
 ## Screenshots
 
 `public/screenshots/` — SOL verdict at 360px + desktop, risky NECTAR
