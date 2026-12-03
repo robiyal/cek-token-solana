@@ -1,0 +1,62 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0f172a; color: #f1f5f9; line-height: 1.5; }
+a { color: #7dd3fc; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+header h1 { font-size: 34px; margin: 0; letter-spacing: -0.5px; }
+header h1 span { color: #4ade80; }
+.sub { color: #94a3b8; margin: 6px 0 0; font-size: 16px; }
+.badge { display: inline-block; margin-top: 10px; font-size: 12px; background: #1e293b; border: 1px solid #334155; color: #cbd5e1; padding: 4px 10px; border-radius: 999px; }
+.card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 18px; margin-top: 16px; }
+label { display: block; font-size: 14px; color: #cbd5e1; margin-bottom: 8px; }
+.input-row { display: flex; gap: 8px; }
+input { flex: 1; min-width: 0; padding: 13px 14px; font-size: 16px; border-radius: 12px; border: 1px solid #475569; background: #0f172a; color: #f1f5f9; }
+input:focus { outline: 2px solid #4ade80; border-color: #4ade80; }
+button.check { padding: 13px 20px; font-size: 16px; font-weight: 700; border: none; border-radius: 12px; background: #4ade80; color: #052e16; cursor: pointer; white-space: nowrap; }
+button.check:disabled { opacity: 0.55; cursor: wait; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chips button { background: #0f172a; border: 1px solid #334155; color: #e2e8f0; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
+.chips span { font-size: 13px; color: #94a3b8; align-self: center; }
+.error { margin-top: 12px; background: #450a0a; border: 1px solid #b91c1c; color: #fecaca; padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+.loading { margin-top: 16px; color: #94a3b8; }
+.verdict { border-radius: 16px; padding: 20px; margin-top: 16px; text-align: center; }
+.verdict.HIJAU { background: #14532d; border: 2px solid #4ade80; }
+.verdict.KUNING { background: #713f12; border: 2px solid #facc15; }
+.verdict.MERAH { background: #7f1d1d; border: 2px solid #f87171; }
+.verdict .big { font-size: 44px; font-weight: 900; letter-spacing: 1px; line-height: 1.1; }
+.verdict .score { font-size: 15px; margin-top: 6px; opacity: 0.9; }
+.verdict .why { font-size: 15px; margin-top: 8px; }
+.scorebar { height: 10px; background: rgba(255,255,255,0.18); border-radius: 999px; margin-top: 14px; overflow: hidden; }
+.scorebar > div { height: 100%; border-radius: 999px; background: #fff; }
+.token-head { display: flex; gap: 12px; align-items: center; }
+.token-head img { width: 48px; height: 48px; border-radius: 50%; background: #0f172a; }
+.token-head .name { font-size: 20px; font-weight: 800; }
+.token-head .addr { font-size: 12px; color: #94a3b8; word-break: break-all; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
+.stat { background: #0f172a; border-radius: 12px; padding: 10px 12px; }
+.stat .k { font-size: 12px; color: #94a3b8; }
+.stat .v { font-size: 17px; font-weight: 700; }
+.factor { border-top: 1px solid #334155; padding: 12px 0; }
+.factor:first-child { border-top: none; }
+.factor .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.factor .label { font-weight: 700; font-size: 15px; }
+.factor .pts { font-size: 13px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pts.good { background: #14532d; color: #bbf7d0; }
+.pts.warn { background: #713f12; color: #fde68a; }
+.pts.bad { background: #7f1d1d; color: #fecaca; }
+.pts.unknown { background: #334155; color: #e2e8f0; }
+.factor .val { font-size: 15px; margin-top: 2px; }
+.factor .detail { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+h2 { font-size: 18px; margin: 0 0 4px; }
+.section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin: 18px 0 4px; }
+.sources { font-size: 13px; color: #94a3b8; }
+.sources li { margin: 3px 0; }
+.wallet-box { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.wallet-box .note { font-size: 13px; color: #94a3b8; }
+footer { margin-top: 28px; font-size: 13px; color: #64748b; text-align: center; }
+.wallet-adapter-button { background: #4ade80 !important; color: #052e16 !important; font-weight: 700; }
+@media (max-width: 480px) {
+  header h1 { font-size: 28px; }
+  .verdict .big { font-size: 38px; }
+  .input-row { flex-direction: column; }
+  button.check { width: 100%; }
+}
