@@ -1,7 +1,8 @@
 // Transparent verdict engine. Every factor shows its raw number and the
 // risk points it adds. Higher score = riskier. Nothing is a black box.
-// Max score 100. Holders are only scored when CoinGecko top-holder data is
-// available (Analyst key); without it the factor is shown as "not checked".
+// Max score 92 (25 + 12 + 20 + 15 + 15 + 15). Holders are only scored when
+// CoinGecko top-holder data is available (Analyst key); without it the
+// factor is shown as "not checked".
 
 export type Factor = {
   id: string;
@@ -24,6 +25,10 @@ export type ScoreInput = {
   sellRatio24h: number | null; // sells / (buys + sells), 0..1
   poolAgeMs: number | null; // pairCreatedAt epoch ms
   top10HolderShare: number | null; // 0..1, null when not available
+  // Why the holder share is null: "no-key" (no Analyst key, endpoint not
+  // called), "no-data" (key set, CoinGecko returned 404 — beta coverage is
+  // incomplete), "error" (call failed), "ok" (share present).
+  holderStatus?: "no-key" | "no-data" | "ok" | "error";
 };
 
 export function scoreToken(input: ScoreInput): { score: number; verdict: Verdict; factors: Factor[] } {
@@ -67,16 +72,25 @@ export function scoreToken(input: ScoreInput): { score: number; verdict: Verdict
 
   // 3. Price change 24h — max 20
   pts = 0; status = "good"; value = "—";
+  let priceDetail = "A sharp 24h drop often means sellers are already leaving.";
   if (input.priceChange24h === null || input.priceChange24h === undefined) {
     pts = 5; status = "unknown"; value = "no 24h data";
   } else {
     value = `${input.priceChange24h > 0 ? "+" : ""}${input.priceChange24h.toFixed(1)}%`;
-    if (input.priceChange24h >= -10) { pts = 0; status = "good"; }
+    if (input.priceChange24h >= 300) {
+      // Extreme pump: +300% in a day is extreme volatility — the price can
+      // fall just as fast. Added 3 Dec 2026; only EPEP (+691%) in the
+      // 10-token table trips it, and it stays inside its KUNING/MERAH
+      // expectation (40 -> 50, MERAH).
+      pts = 10; status = "warn";
+      priceDetail = "A +300% pump in 24h is extreme volatility — the price can fall just as fast as it rose.";
+    }
+    else if (input.priceChange24h >= -10) { pts = 0; status = "good"; }
     else if (input.priceChange24h >= -25) { pts = 5; status = "warn"; }
     else if (input.priceChange24h >= -50) { pts = 12; status = "warn"; }
     else { pts = 20; status = "bad"; }
   }
-  factors.push({ id: "price24h", label: "Price change, 24h", value, detail: "A sharp 24h drop often means sellers are already leaving.", points: pts, maxPoints: 20, status });
+  factors.push({ id: "price24h", label: "Price change, 24h", value, detail: priceDetail, points: pts, maxPoints: 20, status });
 
   // 4. Sell pressure — max 15
   pts = 0; status = "good"; value = "—";
@@ -106,10 +120,20 @@ export function scoreToken(input: ScoreInput): { score: number; verdict: Verdict
   }
   factors.push({ id: "age", label: "Pool age", value, detail: "Brand-new pools are the most common rug territory. Older pools have survived longer.", points: pts, maxPoints: 15, status });
 
-  // 6. Top-10 holder concentration — max 15, only with Analyst key data
+  // 6. Top-10 holder concentration — max 15, only with Analyst key data.
+  // Null share has three honest meanings, and the UI shows which one:
+  // no key yet (not called), CoinGecko 404 (no holder data for this
+  // token — beta coverage is incomplete), or a failed call. None of them
+  // is scored, and none is shown as 0% concentration.
   pts = 0; status = "good"; value = "—";
   if (input.top10HolderShare === null || input.top10HolderShare === undefined) {
-    factors.push({ id: "holders", label: "Top-10 holder share", value: "not checked in V1", detail: "Needs CoinGecko Analyst key (top_holders endpoint). Not scored — no number is invented.", points: 0, maxPoints: 15, status: "unknown" });
+    if (input.holderStatus === "no-data") {
+      factors.push({ id: "holders", label: "Top-10 holder share", value: "no holder data for this token", detail: "CoinGecko has no top-holder data for this token yet — its holder coverage is incomplete. Not scored, no number is invented.", points: 0, maxPoints: 15, status: "unknown" });
+    } else if (input.holderStatus === "error") {
+      factors.push({ id: "holders", label: "Top-10 holder share", value: "holder check failed", detail: "The CoinGecko top_holders call failed. Not scored — no number is invented.", points: 0, maxPoints: 15, status: "unknown" });
+    } else {
+      factors.push({ id: "holders", label: "Top-10 holder share", value: "not checked in V1", detail: "Needs CoinGecko Analyst key (top_holders endpoint). Not scored — no number is invented.", points: 0, maxPoints: 15, status: "unknown" });
+    }
   } else {
     value = `${Math.round(input.top10HolderShare * 100)}% of supply`;
     if (input.top10HolderShare < 0.2) { pts = 0; status = "good"; }

@@ -116,14 +116,25 @@ export is not used:
 
 - Holder concentration is not scored without the Analyst key (CoinGecko
   `top_holders` returns 401 without one — verified live 3 Dec 2026).
-  The same applies to CoinGecko `pools` and `info` endpoints.
+  The same applies to CoinGecko `pools` and `info` endpoints. The
+  parsing is fixed to the Pro shape verified live (`holders[].percentage`,
+  0–100 string; a 404 means no holder data for that token) and proven by
+  `scripts/test-holder-parse.mjs` — but no live keyed call has run through
+  this route yet, so confirm it on the first check with the key set.
 - Public Solana RPCs rate-limit `getAccountInfo` under burst load; the
   server retries across fallback RPCs, but the authority factor can still
   show "could not check" (+5 neutral points) at peak times.
 - Ticker lookup resolves via CoinGecko search + coin detail
   (`platforms.solana`), with a DexScreener volume-ranked fallback.
   Copycat tokens sharing a ticker can still confuse the fallback —
-  pasting the address is always exact.
+  pasting the address is always exact. In burst runs the CoinGecko demo
+  tier can 429, which drops tickers to the fallback (reproduced: WIF to
+  a 23h-old fake, USDC to a bridged mint); the Analyst key is the fix.
+- Extreme 24h pumps are flagged: +300% or more scores 10 points (warn)
+  on the price factor.
+- A single upstream timeout no longer 500s a check — that source degrades
+  to "no data" instead (verified: a pre-fix run had 12 of 15 checks 500
+  on `TimeoutError` from this VM's egress proxy).
 - CoinGecko's onchain `market_cap_usd` for wrapped SOL reflects the
   onchain token supply, not SOL's full market cap.
 - DexScreener sometimes returns a top pair without `pairCreatedAt` or

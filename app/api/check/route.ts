@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { scoreToken } from "@/lib/score";
+import { parsePools, parseTopHolders } from "@/lib/coingecko-parse";
 import { isSolanaAddress, isTicker } from "@/lib/validate";
 
 export const runtime = "nodejs";
@@ -22,7 +23,18 @@ const RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.c
 const RPC_URLS = Array.from(new Set([RPC_URL, "https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"]));
 
 async function fetchJson(url: string, init?: RequestInit, timeoutMs = 12000) {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  // Never throw: an upstream timeout or network stall degrades to "no
+  // data" for that source instead of 500ing the whole check. From this VM
+  // the egress proxy sometimes hangs a fetch at CONNECT (verified 3 Dec
+  // 2026: every check 500ed on TimeoutError while direct curls to the same
+  // hosts answered in <1s). The handler already scores with partial data
+  // and returns a clean 404 JSON when all three sources fail.
+  let res: Response;
+  try {
+    res = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) });
+  } catch {
+    return { ok: false, status: 0, json: null };
+  }
   const text = await res.text();
   let json: unknown = null;
   try { json = JSON.parse(text); } catch { /* non-JSON */ }
@@ -39,6 +51,20 @@ async function fetchCgToken(address: string) {
   const r = await fetchJson(`${CG_BASE}/onchain/networks/solana/tokens/${address}`, { headers: CG_HEADERS });
   if (r.ok) cgTokenCache.set(address, { at: Date.now(), json: r.json });
   return r.json;
+}
+
+// The CoinGecko demo tier rate-limits bursts (429). A single retry after
+// a short wait rescues transient 429s on the ticker path — verified
+// 3 Dec 2026: without it, a 429 on search/detail drops ticker resolution
+// to the DexScreener fallback, which can pick a copycat (ticker WIF
+// resolved to a 23h-old fake, ticker USDC to a bridged variant).
+async function fetchCgWithRetry(url: string, init?: RequestInit) {
+  const r = await fetchJson(url, init);
+  if (r.status === 429) {
+    await new Promise((res) => setTimeout(res, 3000));
+    return fetchJson(url, init);
+  }
+  return r;
 }
 
 async function rpc(method: string, params: unknown[]) {
@@ -107,7 +133,7 @@ export async function GET(req: NextRequest) {
     const WSOL = "So11111111111111111111111111111111111111112";
     let resolved = false;
     try {
-      const s = await fetchJson(`${CG_BASE}/search?query=${encodeURIComponent(q)}`, { headers: CG_HEADERS });
+      const s = await fetchCgWithRetry(`${CG_BASE}/search?query=${encodeURIComponent(q)}`, { headers: CG_HEADERS });
       const coins = ((s.json as { coins?: Array<{ id?: string; symbol?: string; name?: string }> } | null)?.coins || [])
         .filter((c) => c.symbol?.toUpperCase() === q.toUpperCase());
       const coin = coins[0];
@@ -115,7 +141,7 @@ export async function GET(req: NextRequest) {
         if (coin.id === "solana") {
           address = WSOL; resolvedFromTicker = "SOL"; resolved = true;
         } else {
-          const detail = await fetchJson(
+          const detail = await fetchCgWithRetry(
             `${CG_BASE}/coins/${encodeURIComponent(coin.id)}?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false`,
             { headers: CG_HEADERS }
           );
@@ -180,26 +206,28 @@ export async function GET(req: NextRequest) {
   }
 
   // 4. With Analyst key: CoinGecko pools + top holders.
+  // Verified shapes (3 Dec 2026, Pro host):
+  //   top_holders: {"data":{"id":"solana_<addr>","type":"top_holder",
+  //     "attributes":{"holders":[{"rank":1,"percentage":"30.1596",...}]}}}
+  //   The share field is the string "percentage" (0-100). A 404 means
+  //   CoinGecko has no holder data for this token (beta coverage is
+  //   incomplete — verified for BONK at its correct address): it is
+  //   "no data", 0 points, never an error and never 0% concentration.
   let top10HolderShare: number | null = null;
+  let holderStatus: "no-key" | "no-data" | "ok" | "error" = "no-key";
   let cgPools: unknown = null;
+  let cgPoolCount = 0;
   if (CG_KEY) {
     const pools = await fetchJson(`${CG_BASE}/onchain/networks/solana/tokens/${address}/pools?page=1`, { headers: CG_HEADERS });
-    if (pools.ok) cgPools = pools.json;
+    const poolsParsed = parsePools(pools.json, pools.status);
+    if (poolsParsed.status === "ok") { cgPools = pools.json; cgPoolCount = poolsParsed.count; }
     const holders = await fetchJson(`${CG_BASE}/onchain/networks/solana/tokens/${address}/top_holders`, { headers: CG_HEADERS });
-    const hData = (holders.json as { data?: Array<{ attributes?: Record<string, unknown> }> } | null)?.data || [];
-    if (hData.length > 0) {
-      // Best-effort parse: field name varies; try the known candidates.
-      const shares = hData.slice(0, 10).map((h) => {
-        const a = h.attributes || {};
-        const v = a.percentage_of_total_supply ?? a.holding_percentage ?? a.share ?? a.percentage;
-        return typeof v === "number" ? v : v !== undefined && v !== null ? Number(v) : NaN;
-      });
-      const nums = shares.filter((n) => !Number.isNaN(n));
-      if (nums.length > 0) {
-        // Values may be 0-100 percentages or 0-1 fractions.
-        const sum = nums.reduce((s, n) => s + n, 0);
-        top10HolderShare = sum > 1 ? sum / 100 : sum;
-      }
+    const holdersParsed = parseTopHolders(holders.json, holders.status);
+    if (holdersParsed.status === "ok") {
+      top10HolderShare = holdersParsed.top10Share;
+      holderStatus = "ok";
+    } else {
+      holderStatus = holdersParsed.status; // "no-data" | "error"
     }
   }
 
@@ -234,6 +262,7 @@ export async function GET(req: NextRequest) {
     sellRatio24h,
     poolAgeMs,
     top10HolderShare,
+    holderStatus,
   });
 
   const name = (cgAttr?.name as string) || topPair?.baseToken?.name || "Unknown token";
@@ -268,6 +297,8 @@ export async function GET(req: NextRequest) {
       liquidityUsd: topPair.liquidity?.usd ?? null, pairCreatedAt: topPair.pairCreatedAt ?? null,
     } : null,
     cgPoolsAvailable: cgPools !== null,
+    cgPoolsCount: cgPoolCount,
+    holderStatus,
     score,
     verdict,
     factors,

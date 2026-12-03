@@ -33,6 +33,73 @@ after the weight calibration below.
 Ticker resolution also verified separately: `SOL` → wrapped SOL
 `So11…1112`, `JUP` → `JUPy…DvCN`, `USDC` → `EPjF…1v` — all correct.
 
+## Holder fix — re-test (3 Dec 2026, final build, demo mode)
+
+What changed: the `top_holders` / `pools` parsing was rewritten to the
+shape verified live against the Pro host with the Analyst key
+(`data.attributes.holders[].percentage`, a 0–100 string — the V1 guesses
+`percentage_of_total_supply` / `holding_percentage` / `share` were wrong).
+A 404 is now "no holder data for this token", 0 points, never an error and
+never 0% concentration. Parsing lives in `lib/coingecko-parse.ts` and is
+covered by `scripts/test-holder-parse.mjs` (mock payloads in the verified
+shape: SOL top holder 30.1596%, JUP 24.776%, BONK 404 — all pass).
+
+Also in this build: extreme pumps now score on the price factor (+300% in
+24h or more = 10 points, warn), and a single upstream timeout no longer
+500s the whole check — `fetchJson` degrades to "no data" for that source
+(the first re-test run had 12 of 15 checks 500 on `TimeoutError` while
+direct curls to the same hosts answered in under 1s; after the fix the
+full suite returns JSON every time).
+
+Full-suite re-test, 3 Dec 2026 ~19:05 WIB, demo mode (no key — holder
+factor unscored, `holderStatus: no-key`). Scores are live-market snapshots.
+
+| Token | Expected | Verdict | Score | Breakdown (points) |
+| --- | --- | --- | --- | --- |
+| SOL `So11…1112` | HIJAU | HIJAU | 5 | liq 0, auth 0, ch24 5 (-13.5%), sells 0, age 0 |
+| USDC `EPjF…1v` | HIJAU | HIJAU | 17 | liq 0, auth 12, ch24 0, sells 0, age 5 |
+| USDT `Es9v…NYB` | HIJAU | HIJAU | 22 | liq 5, auth 12, ch24 0, sells 0, age 5 |
+| JUP `JUPy…DvCN` | HIJAU | HIJAU | 10 | liq 5, auth 0, ch24 5 (-13.6%), sells 0, age 0 |
+| BONK `DezX…263` | HIJAU | HIJAU | 5 | liq 5, auth 0, ch24 0, sells 0, age 0 |
+| LAMPORT `EyiA…pump` | KUNING/MERAH | KUNING | 40 | liq 25, auth 0, ch24 0, sells 0, age 15 |
+| EPEP `GXrW…pump` | KUNING/MERAH | MERAH | 50 | liq 25, auth 0, ch24 10 (+691.0% — pump flag, new), sells 0, age 15 |
+| NECTAR `Hi9p…pump` | MERAH | MERAH | 55 | liq 20, auth 0, ch24 20 (-72.0%), sells 0, age 15 |
+| Quantcum `9FLE…p8fSN` | KUNING | MERAH | 55 | liq 20 ($5,575), auth 0, ch24 20 (-63.2%), sells 0, age 15 |
+| ticker `BONK` | = BONK | HIJAU | 5 | Resolved to `DezX…263` |
+| ticker `SOL` | = SOL | HIJAU | 5 | Resolved to wrapped SOL |
+| ticker `JUP` | = JUP | HIJAU | 10 | Resolved to `JUPy…DvCN` |
+| ticker `WIF` (lone re-check) | HIJAU | HIJAU | 12 | Resolved to `EKpQ…cjm`, liq 12, ch24 0 (-8.2%), age 0 |
+| ticker `USDC` (lone re-check) | HIJAU | HIJAU | 17 | Resolved to `EPjF…1v` |
+| `notanaddress!!!` | error | error | — | Clean 400 message |
+
+Notes:
+- **No verdict-direction regression** for the 9 address queries: the
+  five established tokens are still HIJAU, NECTAR still MERAH. EPEP moved
+  KUNING 40 → MERAH 50 only because of the new pump flag (+691% now
+  scores 10 instead of 0) — inside its KUNING/MERAH expectation.
+- **Quantcum moved KUNING 27 (V1) → MERAH 55 on live data, not on code:**
+  it kept crashing between runs (liquidity $13.8k → $5.6k, 24h change
+  +75.8% → -63.2%). A 1-hour-old pump token in free fall reads MERAH
+  honestly.
+- **Ticker resolution under demo-tier rate limits (reproduced twice):**
+  in burst runs the CoinGecko search/detail calls 429, the DexScreener
+  fallback takes over, and it picked a wrong token twice — ticker WIF to
+  a 23h-old copycat (scored MERAH 60, NOT the real WIF) and ticker USDC
+  to a bridged variant `5vJm…` (HIJAU 0). Lone re-checks minutes later
+  resolved both correctly (WIF → `EKpQ…cjm` HIJAU 12, USDC → `EPjF…1v`
+  HIJAU 17). A retry-on-429 was added to the ticker path and a strict
+  verify-then-reject guard was tried and REVERTED: it turned every
+  rate-limited ticker into a 503 instead of resolving it. The remaining
+  mitigation is the Analyst key (Pro host, 500 RPM) at deploy; until
+  then, pasting the address is always exact. The burst-run copycat rows
+  are NOT recorded as WIF/USDC results above — the lone re-checks are.
+- **Holder factor still unverified live:** the parsing is proven against
+  mocked payloads in the verified shape, but no live Analyst-key call
+  has run through this route yet. When the key is set, the first live
+  check must confirm `top10Share` for SOL/JUP in the UI before
+  submitting. A 404 for a token (BONK) must show "no holder data for
+  this token", not an error.
+
 ## Calibration note — authority weight (3 Dec 2026)
 
 First run gave USDC 22 and USDT **27 (KUNING)** with mint 12 + freeze 5
@@ -80,15 +147,26 @@ No token was special-cased by address.
 ## Known limits (carried into V1 honestly)
 
 - Holder concentration is **not scored** without the Analyst key — the UI
-  says so instead of inventing a number.
+  says so instead of inventing a number. The parsing is now fixed to the
+  shape verified live on the Pro host (`data.attributes.holders[].
+  percentage`, 0–100 string; BONK 404s — beta coverage is incomplete),
+  proven by `scripts/test-holder-parse.mjs`, but no live Analyst-key call
+  has run through this route yet — confirm it on the first keyed check.
 - WIF's top DexScreener pair shows only ~$93k liquidity; liquidity is
   fragmented across many pairs and the endpoint returns a subset.
   Verdict direction is unaffected (HIJAU either way).
-- Extreme 24h **pumps** (+691% for EPEP) score 0 — only drops are
-  penalised. Next upgrade: flag pumps above +200% as a warning.
+- Extreme 24h pumps are now flagged: +300% or more in 24h scores 10
+  points (warn) on the price factor. EPEP (+691%) is the only token in
+  the table that trips it.
+- Ticker lookup degrades under CoinGecko demo-tier rate limits: in burst
+  runs the search/detail calls 429 and the DexScreener fallback can pick
+  a copycat or bridged variant (reproduced: WIF to a 23h-old fake, USDC
+  to a bridged mint). Lone calls resolve correctly. The Analyst key
+  (Pro host, 500 RPM) is the fix; pasting the address is always exact.
 - A check takes ~8–30s end-to-end from this VM (slow egress + upstream
   rate limits); on Vercel it should be faster. CoinGecko token calls are
-  cached server-side for 60s.
+  cached server-side for 60s. A single upstream timeout no longer 500s
+  the check — that source degrades to "no data" instead.
 
 ## Screenshots
 
