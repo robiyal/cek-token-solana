@@ -180,9 +180,10 @@ counted LP-labelled pooled liquidity as single-wallet concentration
 Fix (commit after `f734f52`): `parseTopHolders` excludes LP-labelled
 holders before taking the top 10, and the holder bands moved 0.35 → 0.40
 (calibrated on the measured live shares: SOL ex-LP 28.6%, USDC 35.5%,
-JUP 62.6%). Expected live scores after the fix: SOL ~15 HIJAU, USDC ~22
-HIJAU, JUP 25 KUNING (honest — two wallets hold ~49%), BONK 15 HIJAU.
-Re-verify on the redeploy before recording the demo video.
+JUP 62.6%). **Verified live on the `27f091a` redeploy (~20:40 WIB): SOL
+15 HIJAU (holders 5 pts, 29%), USDC 22 HIJAU, BONK 15 HIJAU, JUP 25
+KUNING (honest — two wallets hold ~49%, top-10 65%).** (One stale read
+right after the push still showed SOL 25 — old deployment serving.)
 
 Pre-fix live keyed table (3 Dec ~20:29 WIB, `cek-token-solana.vercel.app`):
 
