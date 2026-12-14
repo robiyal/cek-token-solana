@@ -8,7 +8,21 @@ Built for the **Long Tail hackathon** (CoinGecko API × Superteam, Solana),
 **Consumer Apps track**, 1–15 Dec 2026. One project, one track.
 
 Live demo: https://cek-token-solana.vercel.app
-Screenshots: see [`public/screenshots/`](public/screenshots/) and `TESTS.md`.
+Demo video (2:22): https://youtube.com/shorts/UJiqVeMqK7w
+
+**Try it in 10 seconds** — deep links run the check on load:
+[SOL](https://cek-token-solana.vercel.app/?q=SOL) ·
+[USDC](https://cek-token-solana.vercel.app/?q=USDC) ·
+[BONK](https://cek-token-solana.vercel.app/?q=BONK) ·
+[JUP](https://cek-token-solana.vercel.app/?q=JUP)
+(scores are live and drift with market data — that is the point).
+
+| SOL verdict (mobile) | Risky memecoin verdict (mobile) |
+| --- | --- |
+| ![SOL verdict, HIJAU](public/screenshots/verdict-sol-360.png) | ![Risky token verdict](public/screenshots/verdict-risky-360.png) |
+
+More screenshots in [`public/screenshots/`](public/screenshots/); live test
+records in `TESTS.md`.
 
 ## What it does
 
@@ -20,12 +34,44 @@ Screenshots: see [`public/screenshots/`](public/screenshots/) and `TESTS.md`.
    - **Sell pressure, 24h** — share of sells among all trades
    - **Pool age** — brand-new pools are the most common rug territory
    - **Top-10 holder share** — only when CoinGecko holder data is available
-3. Verdict: **HIJAU** (score 0–24), **KUNING** (25–49), **MERAH** (50+).
-   Each factor shows its live number and the points it adds.
+3. Verdict: **HIJAU** (green, score 0–24), **KUNING** (yellow, 25–49),
+   **MERAH** (red, 50+). Each factor shows its live number and the points
+   it adds:
+
+   | Factor | Max points | Source |
+   | --- | ---: | --- |
+   | Liquidity (top pool) | 25 | DexScreener |
+   | Price change, 24h | 20 | DexScreener (CoinGecko fallback) |
+   | Sell pressure, 24h | 15 | DexScreener |
+   | Pool age | 15 | DexScreener |
+   | Top-10 holder share (LP holdings excluded) | 15 | **CoinGecko `top_holders`** |
+   | Mint / freeze authority | 12 | Solana RPC (mint account) |
+
+   Token identity, price, market cap, FDV, and supply come from the
+   **CoinGecko onchain token endpoint** on every check.
 4. Optional: connect a Phantom / Solflare wallet to see whether you already
    hold the token and what it is worth. The verdict works without a wallet.
    PnL is deliberately **not** shown — your buy price is unknown to the app,
    and inventing one would be fabrication.
+
+## Architecture
+
+```
+Browser (Next.js page, wallet adapter)
+   │  GET /api/check?q=<address|ticker>          GET /api/holdings?wallet&mint
+   ▼                                              ▼
+Next.js API routes (server-side only — API key never reaches the browser)
+   ├─ CoinGecko API ── onchain token (identity/price/mcap/FDV/supply),
+   │                   pools, top_holders (Analyst key), ticker search
+   ├─ DexScreener ──── pools, liquidity, 24h change, buy/sell counts, pool age
+   └─ Solana RPC ───── getAccountInfo (mint/freeze authority),
+                       getTokenAccountsByOwner (your holdings)
+   ▼
+lib/score.ts — 6 factors → points → HIJAU / KUNING / MERAH, every point shown
+```
+
+One upstream failing never 500s a check: that source degrades to
+"no data / not scored" and the verdict says so. No number is invented.
 
 ## How CoinGecko API is used
 

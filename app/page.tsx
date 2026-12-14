@@ -28,6 +28,9 @@ const WHY: Record<string, string> = {
   MERAH: "Several red flags. Most people should skip this token.",
 };
 
+// The verdicts are Indonesian traffic-light words; gloss them for everyone else.
+const GLOSS: Record<string, string> = { HIJAU: "green — proceed with care", KUNING: "yellow — caution", MERAH: "red — high risk" };
+
 export default function Home() {
   return (
     <Suspense>
@@ -44,6 +47,7 @@ function HomeInner() {
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [holding, setHolding] = useState<{ state: string; balance?: number; valueUsd?: number; error?: string } | null>(null);
+  const [copied, setCopied] = useState(false);
   const { publicKey, connected } = useWallet();
 
   // Deep link: /?q=<address or ticker> runs the check on load, so a
@@ -119,15 +123,33 @@ function HomeInner() {
         </div>
         {error && <div className="error">{error}</div>}
         {loading && <p className="loading">Fetching live data from CoinGecko, DexScreener, and Solana…</p>}
+        {!result && !loading && (
+          <p className="sources" style={{ marginTop: 14 }}>
+            How it works: paste a token → live CoinGecko, DexScreener, and Solana data is scored on
+            6 risk factors → you get a traffic-light verdict (HIJAU = green, KUNING = yellow,
+            MERAH = red) with every factor and every point shown. No wallet needed.
+          </p>
+        )}
       </section>
 
       {result && (
         <>
           <div className={`verdict ${result.verdict}`}>
             <div className="big">{result.verdict}</div>
+            <div className="gloss">{GLOSS[result.verdict]}</div>
             <div className="score">Risk score {result.score} / 100 — lower is safer</div>
             <div className="scorebar"><div style={{ width: `${result.score}%` }} /></div>
             <div className="why">{WHY[result.verdict]}</div>
+            <button
+              className="share"
+              onClick={async () => {
+                const url = `${window.location.origin}/?q=${result.address}`;
+                try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+                catch { window.prompt("Copy this verdict link:", url); }
+              }}
+            >
+              {copied ? "Link copied ✓" : "Copy share link for this verdict"}
+            </button>
           </div>
 
           <section className="card">
@@ -204,6 +226,10 @@ function HomeInner() {
       <footer>
         Not financial advice. CekDulu is a risk checklist built from live public data.
         Built for the Long Tail hackathon (CoinGecko API × Superteam), 1–15 Dec 2026.
+        <br />
+        <a href="https://youtube.com/shorts/UJiqVeMqK7w" target="_blank" rel="noreferrer">Demo video</a>
+        {" · "}
+        <a href="https://github.com/robiyal/cek-token-solana" target="_blank" rel="noreferrer">Source on GitHub</a>
       </footer>
     </main>
   );
