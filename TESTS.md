@@ -202,3 +202,65 @@ verdict at 360px + desktop. Checked visually: verdict, score bar, all six
 factors, wallet section, and sources are readable at 360px. No console
 errors from the app itself (only Chromium's proxy failing to fetch the
 external token image in this VM — the image hides itself on error).
+
+## Demo video (final, 3 Dec ~22:16 WIB)
+
+`~/workspace/goals/long-tail-hackathon-entry-coingecko-x-superteam/files/demo-video-final.mp4`
+— 2:19 (139s), 1080x2340, h264 + silent AAC, 4.7 MB. Built from iyal's phone
+recording (trimmed first 14s dead air) + an EPEP clip rendered locally.
+
+- Phone part: SOL HIJAU 5, USDC HIJAU 22, BONK HIJAU 15, JUP HIJAU 20
+  (scores drifted live during recording, all HIJAU).
+- EPEP clip (18s): app rendered locally from the production build
+  (`next start`, Playwright Chromium 1148) with the live `/api/check?q=EPEP`
+  JSON fetched 22:08 WIB — MERAH 55, +1941%/24h, pool 5h, liquidity 0.
+  Static shell translated to Indonesian in-page to match Chrome's
+  auto-translate on iyal's phone (app itself is English-only; verdict
+  content stays English, exactly like the phone footage). 3-line caption
+  burned in for 2.5–6.5s.
+- Audio: silent throughout (phone recorder was set to no sound). No
+  narration — the on-screen verdicts + the EPEP caption carry it.
+- Join verified visually: JUP HIJAU 20 at 2:00 → EPEP MERAH 55 at 2:05.
+
+## Demo video with narration (3 Dec ~22:40 WIB)
+
+`demo-video-narasi.mp4` in the goal files dir — same 2:19 video, now with
+Indonesian AI narration (Helio/default voice, `/opt/hatch/bin/tts`,
+`--language id`), 12 segments placed on the actual footage map
+(SOL 0–38s, USDC 38–86s, BONK 86–106s, JUP 106–121s, EPEP 121–139s).
+Verified with silencedetect (-40dB): longest gap 5.4s, no overlaps.
+Narration script + timings: `narasi-demo.md` in the goal files dir.
+This is the version to upload to YouTube.
+
+## Narration v1 — DEFECTIVE, superseded (3 Dec ~22:42 WIB)
+
+`demo-video-narasi.mp4` has two defects iyal found on listen:
+1. Ticker pronunciation inconsistent (SOL/BONK/JUP read sometimes as a word,
+   sometimes spelled) — fix: spell tickers as letters in TTS text
+   ("es o el", "be o en ka", "je u pe").
+2. Narration always lags the video — segments started at/after the verdict
+   appeared. Fix: start each segment at the tap/check moment so the voice
+   leads the visual.
+Iyal re-recorded the video (140 MB, cannot be sent in chat — needs a Drive /
+YouTube link). New recording is still silent. v2 narration to be rendered
+after the new file arrives, timed on its actual tap moments.
+
+Correction from iyal (3 Dec ~22:47 WIB) — ticker pronunciation for TTS,
+overrides the letter-spelling plan above: SOL = "sol" (word, not "es o el"),
+BONK = "bong" (not "b o n k"), JUP = "je yu pi" (not "je u pe"). Use exactly
+these spellings in the v2 narration text so every mention sounds the same.
+
+## Demo video v2 FINAL (4 Des ~04:30 WIB)
+
+`demo-video-v2-narasi.mp4` in the goal files dir — 2:22 (141.8s), 1080x2340,
+17 MB. Source: iyal's re-recorded video (YouTube Shorts IgHz-0U6sOw,
+downloaded via yt-dlp, 136.9s, 12s dead air trimmed) + EPEP clip re-rendered
+from live data 4 Des 04:17 WIB (MERAH 55, +1941%, pool 11h).
+Fixes vs v1 narration: tickers pronounced per iyal — SOL "sol", BONK "bong",
+JUP "je yu pi", USDC spelled "u es de ce"; every segment starts AT or just
+BEFORE its tap moment (intro+SOL merged from 0:00); USDC score updated
+22 → 17 (live drift). Verified: silencedetect longest gap 6.3s (SOL factor
+scroll) / 5.6s (JUP→EPEP transition); join frames checked — no English flash
+at the EPEP cut, caption appears together with the MERAH card (clip 1.5–5.5s).
+Narration script: `narasi-demo-v2.md` in the goal files dir.
+This is the version to upload to YouTube for the Superteam submission.
